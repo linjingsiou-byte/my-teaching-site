@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國小三年級數學：分數互動學習樂園</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC) 並保留本機繁中字型 fallback -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            background-color: #FFFBEB;
+            user-select: none;
+        }
+
+        /* 高對比鍵盤焦點外框 */
+        :where(button, [tabindex="0"]):focus-visible {
+            outline: 3px solid #D97706;
+            outline-offset: 2px;
+        }
+
+        /* 僅供螢幕閱讀器讀取的文字 */
+        .visually-hidden {
+            position: absolute !important;
+            clip-path: inset(50%) !important;
+            overflow: hidden !important;
+            width: 1px !important;
+            height: 1px !important;
+            margin: -1px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            white-space: nowrap !important;
+        }
+
+        /* 垂直分數排版元件 */
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            vertical-align: middle;
+            margin: 0 4px;
+            font-weight: 800;
+            line-height: 1.05;
+            font-variant-numeric: tabular-nums;
+        }
+        .fraction .num {
+            border-bottom: 2.5px solid currentColor;
+            padding: 0 5px 2px;
+            min-width: 1.15em;
+            text-align: center;
+        }
+        .fraction .den {
+            padding: 2px 5px 0;
+            min-width: 1.15em;
+            text-align: center;
+        }
+        .fraction-sm {
+            font-size: 0.88em;
+            margin: 0 2px;
+        }
+        .fraction-sm .num {
+            border-bottom-width: 2px;
+            padding: 0 4px 1px;
+        }
+        .fraction-sm .den {
+            padding: 1px 4px 0;
+        }
+        .fraction-lg {
+            font-size: 1.25em;
+        }
+        .fraction-lg .num {
+            border-bottom-width: 3px;
+            padding: 0 6px 2px;
+        }
+        .fraction-lg .den {
+            padding: 2px 6px 0;
+        }
+
+        /* 分頁列（單行可橫向捲動 + aria-selected 指示器） */
+        .tablist-scroll {
+            display: flex;
+            overflow-x: auto;
+            scrollbar-width: none;
+            gap: 4px;
+        }
+        .tablist-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        [role="tab"] {
+            position: relative;
+            flex: none;
+            min-height: 44px;
+        }
+        [role="tab"][aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 10px 3px;
+            border-block-end: 3px solid #D97706;
+            border-radius: 999px;
+        }
+
+        /* 披薩切片點擊動畫 */
+        .pizza-slice {
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s;
+            transform-origin: 150px 150px;
+        }
+        .pizza-slice:hover {
+            filter: brightness(1.05);
+        }
+        .pizza-slice.selected {
+            transform: scale(1.04);
+        }
+
+        /* 離散量點心格過渡動畫 */
+        .treat-slot {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, background-color 0.2s;
+            min-height: 76px;
+        }
+        .treat-slot:hover {
+            transform: translateY(-2px);
+        }
+        .treat-slot.selected {
+            transform: scale(1.03);
+        }
+
+        /* 跑道格子過渡動畫 */
+        .track-segment {
+            transition: background-color 0.25s ease, color 0.25s ease;
+            cursor: pointer;
+            min-width: 32px;
+        }
+        .track-segment:hover {
+            filter: brightness(0.95);
+        }
+
+        /* 跑者移動與朝右翻轉 */
+        .runner-icon {
+            transition: left 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .runner-sprite {
+            display: inline-block;
+            transform: scaleX(-1); /* 讓原本朝左的跑步人偶轉向朝右跑 */
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pizza-slice, .treat-slot, .track-segment, .runner-icon {
+                transition: none;
+            }
+            .animate-bounce {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-amber-500 text-white shadow-md sticky top-0 z-20">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col lg:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-3xl" aria-hidden="true">🍕</span>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-wide">三年級分數互動樂園</h1>
+                    <p class="text-xs text-amber-100 font-medium">連續量・離散量・數詞序列・同分母比大小</p>
+                </div>
+            </div>
+
+            <!-- 模組切換頁籤（單行可橫向捲動） -->
+            <nav aria-label="學習模組切換" class="w-full lg:w-auto">
+                <div role="tablist" aria-label="分數學習模組" class="tablist-scroll bg-amber-600/70 p-1.5 rounded-xl">
+                    <button type="button" role="tab" id="tab-pizza" aria-selected="true" onclick="switchTab('pizza')"
+                        class="px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition bg-white text-amber-800 shadow">
+                        1A. 披薩屋 (連續量)
+                    </button>
+                    <button type="button" role="tab" id="tab-discrete" aria-selected="false" onclick="switchTab('discrete')"
+                        class="px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition text-white hover:bg-amber-500/50">
+                        1B. 點心盒 (離散量)
+                    </button>
+                    <button type="button" role="tab" id="tab-meter" aria-selected="false" onclick="switchTab('meter')"
+                        class="px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition text-white hover:bg-amber-500/50">
+                        2. 一公尺分數跑道
+                    </button>
+                    <button type="button" role="tab" id="tab-compare" aria-selected="false" onclick="switchTab('compare')"
+                        class="px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition text-white hover:bg-amber-500/50">
+                        3. 同分母比大小
+                    </button>
+                    <button type="button" role="tab" id="tab-quiz" aria-selected="false" onclick="switchTab('quiz')"
+                        class="px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition text-white hover:bg-amber-500/50">
+                        4. 闖關小測驗
+                    </button>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
+
+        <!-- ============================================================ -->
+        <!-- 模組 1A：單位分數披薩屋 (連續量：部分/整體 & 幾個幾分之一) -->
+        <!-- ============================================================ -->
+        <section id="section-pizza" role="tabpanel" aria-labelledby="tab-pizza" class="space-y-6">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-amber-200 flex items-center gap-3">
+                <span class="text-3xl" aria-hidden="true">💡</span>
+                <p class="text-base sm:text-lg font-medium text-slate-700">
+                    <strong class="text-amber-700">【連續量】</strong>把<strong>一整張披薩</strong>平分成幾片，點選切片觀察「有幾個單位分數，合起來是多少張披薩」！
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- 左側：互動披薩盤 -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-6 shadow-md border border-amber-100 flex flex-col items-center">
+                    <div class="w-full flex flex-wrap justify-between items-center gap-2 mb-4">
+                        <span class="bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-sm font-bold">
+                            點擊切片來拿取或放回
+                        </span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selectAllPizza()" class="text-xs sm:text-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold px-3 py-2 rounded-lg transition min-h-[38px]">
+                                全選 (1張)
+                            </button>
+                            <button type="button" onclick="resetPizzaSelection()" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-lg transition min-h-[38px]">
+                                全部放回
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SVG 披薩繪製區 -->
+                    <div class="relative w-64 h-64 sm:w-80 sm:h-80 my-2">
+                        <svg id="pizza-svg" role="img" aria-label="可點擊的等分披薩圖" viewBox="0 0 300 300" class="w-full h-full drop-shadow-md">
+                            <title>單位分數披薩互動盤</title>
+                        </svg>
+                    </div>
+
+                    <!-- 平分份數控制器 -->
+                    <div class="w-full mt-4 pt-4 border-t border-slate-100">
+                        <p class="text-center font-bold text-slate-700 mb-3">一張披薩平分成幾片？（分母）</p>
+                        <div class="grid grid-cols-5 sm:grid-cols-9 gap-2" id="pizza-denom-buttons"></div>
+                    </div>
+                </div>
+
+                <!-- 右側：數學語意與概念解說區 -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-amber-400">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="bg-amber-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第一步：單位分數</span>
+                            <h2 class="text-lg font-bold text-slate-800">1 片是多少張披薩？</h2>
+                        </div>
+                        <p id="pizza-step1-text" class="text-lg sm:text-xl leading-loose text-slate-700 mt-3"></p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-emerald-500">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="bg-emerald-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第二步：合起來是多少</span>
+                            <h2 class="text-lg font-bold text-slate-800">數數看，拿了幾片？</h2>
+                        </div>
+
+                        <div id="pizza-unit-blocks" class="flex flex-wrap gap-2 my-4 min-h-[54px] p-3 bg-slate-50 rounded-xl border border-slate-200 items-center"></div>
+                        <div id="pizza-summary-text" class="text-lg sm:text-xl leading-loose text-slate-700"></div>
+
+                        <div id="pizza-whole-alert" class="hidden mt-4 bg-amber-100 border-2 border-amber-400 text-amber-900 p-3.5 rounded-xl font-bold flex items-center gap-2 animate-bounce">
+                            <span class="text-2xl" aria-hidden="true">🎉</span>
+                            <div id="pizza-whole-text" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- 模組 1B：離散量點心盒 (離散量：一盒有幾顆 & 幾個幾分之一盒)  -->
+        <!-- ============================================================ -->
+        <section id="section-discrete" role="tabpanel" aria-labelledby="tab-discrete" hidden class="space-y-6">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl" aria-hidden="true">🧁</span>
+                    <p class="text-base sm:text-lg font-medium text-slate-700">
+                        <strong class="text-rose-600">【離散量】</strong>把<strong>一盒點心</strong>當成整體「1」，點選格子拿取點心，分辨「拿了幾<strong>顆</strong>」與「是幾分之幾<strong>盒</strong>」！
+                    </p>
+                </div>
+                <!-- 點心種類切換 -->
+                <div class="flex gap-1.5 shrink-0 bg-rose-50 p-1 rounded-xl border border-rose-200" id="discrete-theme-buttons"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- 左側：禮盒紙托盤操作區 -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-6 shadow-md border border-rose-100 flex flex-col items-center">
+                    <div class="w-full flex flex-wrap justify-between items-center gap-2 mb-4">
+                        <span class="bg-rose-100 text-rose-800 px-3 py-1 rounded-full text-sm font-bold">
+                            點擊紙托格來拿取或放回
+                        </span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="selectAllDiscrete()" class="text-xs sm:text-sm bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold px-3 py-2 rounded-lg transition min-h-[38px]">
+                                全拿 (1盒)
+                            </button>
+                            <button type="button" onclick="resetDiscreteSelection()" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-2 rounded-lg transition min-h-[38px]">
+                                全部清空
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 外盒與紙托槽支架 (強調「1 盒」整體) -->
+                    <div class="w-full bg-rose-50/70 border-4 border-rose-300 rounded-3xl p-4 sm:p-5 shadow-inner">
+                        <div class="flex justify-between items-center mb-3 pb-2 border-b-2 border-dashed border-rose-200">
+                            <span id="discrete-box-title" class="font-black text-rose-800 text-base sm:text-lg">一整盒點心（整體 1 盒）</span>
+                            <span id="discrete-box-count-badge" class="bg-white border border-rose-300 text-rose-700 px-3 py-0.5 rounded-full text-xs sm:text-sm font-black">
+                                共 6 顆
+                            </span>
+                        </div>
+                        <div id="discrete-tray-grid" class="grid gap-3">
+                            <!-- JS 動態生成紙托格 -->
+                        </div>
+                    </div>
+
+                    <!-- 每盒顆數選擇 -->
+                    <div class="w-full mt-5 pt-4 border-t border-slate-100">
+                        <p class="text-center font-bold text-slate-700 mb-3">一盒裡面有幾顆？（平分成幾份＝分母）</p>
+                        <div class="grid grid-cols-5 sm:grid-cols-9 gap-2" id="discrete-denom-buttons"></div>
+                    </div>
+                </div>
+
+                <!-- 右側：離散量概念與單位辨識區 -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-rose-400">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="bg-rose-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第一步：離散量單位分數</span>
+                            <h2 class="text-lg font-bold text-slate-800">1 顆是多少盒點心？</h2>
+                        </div>
+                        <p id="discrete-step1-text" class="text-lg sm:text-xl leading-loose text-slate-700 mt-3"></p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-emerald-500">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="bg-emerald-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第二步：幾個單位分數的累加</span>
+                            <h2 class="text-lg font-bold text-slate-800">數數看，拿了幾顆？是幾盒？</h2>
+                        </div>
+
+                        <div id="discrete-unit-blocks" class="flex flex-wrap gap-2 my-4 min-h-[54px] p-3 bg-slate-50 rounded-xl border border-slate-200 items-center"></div>
+                        <div id="discrete-summary-text" class="text-lg sm:text-xl leading-loose text-slate-700"></div>
+
+                        <!-- 單位迷思防範提醒卡 -->
+                        <div id="discrete-unit-tip" class="mt-4 bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-sm sm:text-base text-sky-900 font-medium flex items-start gap-2.5">
+                            <span class="text-xl shrink-0" aria-hidden="true">🔍</span>
+                            <div id="discrete-unit-tip-text" class="leading-relaxed"></div>
+                        </div>
+
+                        <div id="discrete-whole-alert" class="hidden mt-4 bg-rose-100 border-2 border-rose-400 text-rose-900 p-3.5 rounded-xl font-bold flex items-center gap-2 animate-bounce">
+                            <span class="text-2xl" aria-hidden="true">🎉</span>
+                            <div id="discrete-whole-text" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- 模組 2：一公尺分數跑道 (分數數詞序列 + 朝右跑步)               -->
+        <!-- ============================================================ -->
+        <section id="section-meter" role="tabpanel" aria-labelledby="tab-meter" hidden class="space-y-6">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-sky-200 flex items-center gap-3">
+                <span class="text-3xl" aria-hidden="true">📏</span>
+                <p class="text-base sm:text-lg font-medium text-slate-700">
+                    把 <strong class="text-sky-600">1 公尺</strong> 的跑道平分成幾等份，按按看「往前 1 格」或直接點擊格子，跟著選手向右跑並大聲唸出分數的順序吧！
+                </p>
+            </div>
+
+            <div class="bg-white rounded-3xl p-6 shadow-md border border-sky-100 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">1 公尺平分成幾等份？</h2>
+                        <p class="text-sm text-slate-500">選擇 2 到 10 等份來觀察刻度變化</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5" id="meter-denom-buttons"></div>
+                </div>
+
+                <!-- 1 公尺視覺化長條尺與朝右跑的選手 -->
+                <div class="pt-6 pb-2">
+                    <div class="flex justify-between text-sm font-black text-slate-600 mb-1 px-1">
+                        <span>起點 (0 公尺)</span>
+                        <span class="text-sky-600">完整長度 = 1 公尺</span>
+                        <span>終點 (1 公尺 🏁)</span>
+                    </div>
+
+                    <div class="relative pt-12 pb-16 px-3">
+                        <!-- 移動的小選手圖示 (內層 .runner-sprite 套用 scaleX(-1) 朝右跑) -->
+                        <div id="meter-runner" class="runner-icon absolute top-1 -translate-x-1/2 text-3xl sm:text-4xl pointer-events-none" style="left: 0%;">
+                            <span class="runner-sprite" aria-hidden="true">🏃</span>
+                        </div>
+
+                        <!-- 1公尺長條主體 -->
+                        <div id="meter-bar" class="w-full h-16 sm:h-20 bg-slate-100 rounded-xl border-4 border-slate-700 flex overflow-hidden shadow-inner"></div>
+
+                        <!-- 刻度數字列 -->
+                        <div id="meter-ticks" class="relative w-full h-16 mt-2"></div>
+                    </div>
+                </div>
+
+                <!-- 操作按鈕與目前位置說明 -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-sky-50 p-4 sm:p-5 rounded-2xl border border-sky-200">
+                    <div class="md:col-span-5 flex items-center justify-center gap-3">
+                        <button type="button" onclick="stepMeter(-1)" id="btn-meter-prev" class="flex-1 py-3 px-4 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-black rounded-xl shadow border border-slate-200 transition disabled:opacity-40 min-h-[48px]">
+                            ⬅️ 退後 1 格
+                        </button>
+                        <button type="button" onclick="stepMeter(1)" id="btn-meter-next" class="flex-1 py-3 px-4 bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-black rounded-xl shadow transition disabled:opacity-40 min-h-[48px]">
+                            往前 1 格 ➡️
+                        </button>
+                    </div>
+
+                    <div class="md:col-span-7 text-center md:text-left pl-0 md:pl-4 border-t md:border-t-0 md:border-l border-sky-200 pt-3 md:pt-0">
+                        <div id="meter-status-text" class="text-lg sm:text-xl font-bold text-slate-800 leading-loose"></div>
+                    </div>
+                </div>
+
+                <!-- 分數數詞序列唱數表 -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-bold text-slate-700 flex items-center gap-2">
+                            <span aria-hidden="true">🗣️</span> 分數數詞序列（跟著一起數數看）：
+                        </h3>
+                        <button type="button" onclick="playMeterSequence()" id="btn-auto-count" class="text-xs sm:text-sm bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1 min-h-[38px]">
+                            <span>▶️</span> 自動依序數數看
+                        </button>
+                    </div>
+                    <div id="meter-sequence-list" class="flex flex-wrap items-center gap-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- 模組 3：同分母比大小 (不同單位的分數比較大小)                 -->
+        <!-- ============================================================ -->
+        <section id="section-compare" role="tabpanel" aria-labelledby="tab-compare" hidden class="space-y-6">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-indigo-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl" aria-hidden="true">⚖️</span>
+                    <p class="text-base sm:text-lg font-medium text-slate-700">
+                        <strong class="text-indigo-700">【同分母比大小】</strong>當一邊用「片 / 顆」，另一邊用「張 / 盒」時，先換成<strong>相同單位</strong>再比大小！
+                    </p>
+                </div>
+                <button type="button" onclick="randomCompareProblem()" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-black px-4 py-2.5 rounded-xl shadow-sm transition text-sm sm:text-base min-h-[44px]">
+                    🎲 隨機出一題
+                </button>
+            </div>
+
+            <!-- 情境與題目設定列 -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-indigo-100 space-y-5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-700 mb-2">選擇生活情境：</h2>
+                        <div class="flex flex-wrap gap-2" id="compare-theme-buttons"></div>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-slate-700 mb-2">整體平分成幾份？（分母）</h2>
+                        <div class="flex flex-wrap gap-1.5" id="compare-denom-buttons"></div>
+                    </div>
+                </div>
+
+                <!-- 題目敘述卡片 -->
+                <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 sm:p-5 text-center">
+                    <span class="inline-block bg-indigo-600 text-white text-xs font-black px-3 py-1 rounded-full mb-2">生活挑戰題</span>
+                    <p id="compare-problem-text" class="text-xl sm:text-2xl font-bold text-slate-800 leading-loose"></p>
+                </div>
+
+                <!-- 左右雙人物圖形對照與單位換算區 -->
+                <div class="grid grid-cols-1 md:grid-cols-11 gap-4 items-stretch">
+                    <!-- 左方角色：以個數單位（片/顆/塊/段）呈現 -->
+                    <div class="md:col-span-5 bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-5 flex flex-col items-center justify-between space-y-4">
+                        <div class="w-full flex items-center justify-between">
+                            <span id="compare-left-badge" class="bg-amber-500 text-white text-sm font-black px-3 py-1 rounded-lg">👦 哥哥</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="adjustCompareCount('left', -1)" aria-label="減少左邊份數" class="w-9 h-9 rounded-lg bg-white border border-amber-300 font-black text-amber-800 hover:bg-amber-100">－</button>
+                                <button type="button" onclick="adjustCompareCount('left', 1)" aria-label="增加左邊份數" class="w-9 h-9 rounded-lg bg-white border border-amber-300 font-black text-amber-800 hover:bg-amber-100">＋</button>
+                            </div>
+                        </div>
+
+                        <div id="compare-left-visual" class="w-full flex justify-center py-2"></div>
+
+                        <div class="w-full text-center space-y-2">
+                            <div id="compare-left-raw" class="text-xl font-black text-amber-900"></div>
+                            <!-- 步驟二：單位換算槽 -->
+                            <div id="compare-left-converted" class="p-3 rounded-xl bg-white border border-amber-200 min-h-[60px] flex items-center justify-center"></div>
+                        </div>
+                    </div>
+
+                    <!-- 中間：比大小符號顯示區 -->
+                    <div class="md:col-span-1 flex flex-col items-center justify-center py-2">
+                        <div id="compare-symbol-box" class="w-16 h-16 rounded-2xl bg-slate-100 border-4 border-dashed border-slate-300 flex items-center justify-center text-3xl font-black text-slate-400">
+                            ？
+                        </div>
+                    </div>
+
+                    <!-- 右方角色：以分數整體單位（張/盒/條/公尺）呈現 -->
+                    <div class="md:col-span-5 bg-sky-50/70 border-2 border-sky-200 rounded-2xl p-5 flex flex-col items-center justify-between space-y-4">
+                        <div class="w-full flex items-center justify-between">
+                            <span id="compare-right-badge" class="bg-sky-600 text-white text-sm font-black px-3 py-1 rounded-lg">👨 爸爸</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="adjustCompareCount('right', -1)" aria-label="減少右邊份數" class="w-9 h-9 rounded-lg bg-white border border-sky-300 font-black text-sky-800 hover:bg-sky-100">－</button>
+                                <button type="button" onclick="adjustCompareCount('right', 1)" aria-label="增加右邊份數" class="w-9 h-9 rounded-lg bg-white border border-sky-300 font-black text-sky-800 hover:bg-sky-100">＋</button>
+                            </div>
+                        </div>
+
+                        <div id="compare-right-visual" class="w-full flex justify-center py-2"></div>
+
+                        <div class="w-full text-center space-y-2">
+                            <div id="compare-right-raw" class="text-xl font-black text-sky-900 leading-loose"></div>
+                            <div id="compare-right-unit-note" class="p-3 rounded-xl bg-white border border-sky-200 min-h-[60px] flex items-center justify-center text-sm sm:text-base font-bold text-sky-800"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 互動解題步驟與學生作答區 -->
+                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-4">
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                        <div class="text-slate-700 font-bold text-base sm:text-lg flex items-center gap-2">
+                            <span class="bg-indigo-600 text-white text-xs px-2.5 py-1 rounded-md font-black">思考鷹架</span>
+                            <span id="compare-scaffold-hint">先按按鈕把「片」換算成「張」，兩邊單位相同就能比較囉！</span>
+                        </div>
+                        <button type="button" onclick="toggleCompareConversion()" id="btn-convert-unit"
+                            class="shrink-0 bg-amber-500 hover:bg-amber-600 text-white font-black px-4 py-2.5 rounded-xl shadow-sm transition min-h-[44px]">
+                            🔄 換算成同單位
+                        </button>
+                    </div>
+
+                    <div class="text-center space-y-3">
+                        <p class="font-bold text-slate-700 text-lg">比比看，哪一個比較多？（請點選答案）</p>
+                        <div id="compare-answer-buttons" class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto"></div>
+                    </div>
+
+                    <div id="compare-feedback" aria-live="polite" class="hidden p-4 rounded-2xl font-bold text-base sm:text-lg text-center leading-loose"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- 模組 4：闖關小測驗 (最後一個模組：每輪 10 題不重複 + 成績結算)    -->
+        <!-- ============================================================ -->
+        <section id="section-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden class="space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border-2 border-purple-200 max-w-3xl mx-auto">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-4 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span class="text-3xl" aria-hidden="true">🏆</span>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-black text-purple-800">分數小達人闖關</h2>
+                            <p class="text-xs sm:text-sm text-slate-500 font-medium">每輪共 10 題（題目不重複），滿分 100 分！</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div id="quiz-progress-badge" class="bg-slate-100 text-slate-700 px-3.5 py-1.5 rounded-full font-black text-sm sm:text-base">
+                            第 <span id="quiz-current-num">1</span> / <span id="quiz-total-num">10</span> 題
+                        </div>
+                        <div class="bg-purple-100 text-purple-800 px-4 py-1.5 rounded-full font-black text-sm sm:text-base">
+                            得分：<span id="quiz-score">0</span> 分
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 闖關進度條 -->
+                <div class="w-full h-3 bg-purple-100 rounded-full overflow-hidden mb-6" aria-hidden="true">
+                    <div id="quiz-progress-bar" class="h-full bg-purple-600 transition-all duration-300" style="width: 10%;"></div>
+                </div>
+
+                <!-- 作答中畫面 -->
+                <div id="quiz-container" class="space-y-6">
+                    <div class="bg-purple-50/70 p-5 rounded-2xl border border-purple-100">
+                        <span id="quiz-type-badge" class="inline-block bg-purple-600 text-white text-xs font-bold px-2.5 py-1 rounded-md mb-2">
+                            單位分數題
+                        </span>
+                        <p id="quiz-question" class="text-xl sm:text-2xl font-bold text-slate-800 leading-loose">
+                            題目載入中...
+                        </p>
+                        <div id="quiz-visual" class="mt-4 flex justify-center"></div>
+                    </div>
+
+                    <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+                    <div id="quiz-feedback" aria-live="polite" class="hidden p-4 rounded-2xl font-bold text-lg text-center leading-relaxed"></div>
+
+                    <div class="flex justify-end">
+                        <button type="button" onclick="nextQuizStep()" id="btn-next-quiz" class="hidden bg-purple-600 hover:bg-purple-700 text-white font-black px-6 py-3 rounded-xl shadow transition min-h-[48px]">
+                            下一題 ➡️
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 第 10 題完成後結算畫面 -->
+                <div id="quiz-summary" class="hidden space-y-6 text-center">
+                    <div class="bg-gradient-to-b from-purple-50 to-amber-50 border-2 border-purple-200 rounded-3xl p-6 sm:p-8 space-y-3">
+                        <div id="quiz-summary-stars" class="text-4xl sm:text-5xl">⭐⭐⭐</div>
+                        <h3 class="text-2xl sm:text-3xl font-black text-purple-900">闖關完成！</h3>
+                        <p class="text-lg sm:text-xl font-bold text-slate-700">
+                            你答對了 <span id="quiz-summary-correct" class="text-emerald-600 text-2xl font-black">0</span> / 10 題，
+                            總分 <span id="quiz-summary-score" class="text-purple-700 text-3xl font-black">0</span> 分！
+                        </p>
+                        <p id="quiz-summary-comment" class="text-base sm:text-lg font-medium text-slate-600"></p>
+                    </div>
+
+                    <!-- 本輪答題紀錄與錯題訂正 -->
+                    <div class="text-left space-y-3">
+                        <h4 class="font-black text-slate-700 text-base sm:text-lg flex items-center gap-2">
+                            <span aria-hidden="true">📝</span> 本輪 10 題答題回顧：
+                        </h4>
+                        <div id="quiz-review-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-3 pt-2">
+                        <button type="button" onclick="startQuizRound()" class="bg-purple-600 hover:bg-purple-700 text-white font-black px-7 py-3.5 rounded-2xl shadow-md transition text-base sm:text-lg min-h-[50px]">
+                            🔄 再挑戰一輪（新出 10 題）
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-4 text-slate-500 text-xs sm:text-sm">
+        國小三年級數學領域：單位分數（連續量與離散量）、分數數詞序列、同分母分數比較大小互動教具
+    </footer>
+
+    <script>
+        // ==========================================
+        // 全域狀態管理
+        // ==========================================
+        const DISCRETE_THEMES = {
+            cupcake: { icon: '🧁', name: '杯子蛋糕', boxName: '一盒杯子蛋糕', unitCount: '個', unitWhole: '盒' },
+            strawberry: { icon: '🍓', name: '草莓', boxName: '一盒草莓', unitCount: '顆', unitWhole: '盒' },
+            cookie: { icon: '🍪', name: '餅乾', boxName: '一盒餅乾', unitCount: '片', unitWhole: '盒' }
+        };
+
+        const COMPARE_THEMES = {
+            pizza: {
+                id: 'pizza',
+                label: '🍕 披薩 (片 vs 張)',
+                shape: 'circle',
+                verb: '吃了',
+                itemName: '一張披薩',
+                unitCount: '片',
+                unitWhole: '張',
+                leftName: '👦 哥哥',
+                leftShort: '哥哥',
+                rightName: '👨 爸爸',
+                rightShort: '爸爸'
+            },
+            cupcake: {
+                id: 'cupcake',
+                label: '🧁 點心盒 (顆 vs 盒)',
+                shape: 'box',
+                icon: '🧁',
+                verb: '拿了',
+                itemName: '一盒點心',
+                unitCount: '顆',
+                unitWhole: '盒',
+                leftName: '👧 妹妹',
+                leftShort: '妹妹',
+                rightName: '👩 姐姐',
+                rightShort: '姐姐'
+            },
+            cake: {
+                id: 'cake',
+                label: '🍫 長條蛋糕 (塊 vs 條)',
+                shape: 'bar',
+                verb: '吃了',
+                itemName: '一條蛋糕',
+                unitCount: '塊',
+                unitWhole: '條',
+                leftName: '🧒 小明',
+                leftShort: '小明',
+                rightName: '👧 小美',
+                rightShort: '小美'
+            },
+            ribbon: {
+                id: 'ribbon',
+                label: '📏 彩帶 (段 vs 公尺)',
+                shape: 'bar',
+                verb: '剪了',
+                itemName: '一條 1 公尺的彩帶',
+                unitCount: '段',
+                unitWhole: '公尺',
+                leftName: '🐢 阿凱',
+                leftShort: '阿凱',
+                rightName: '🐰 小涵',
+                rightShort: '小涵'
+            }
+        };
+
+        const state = {
+            currentTab: 'pizza',
+            // 模組 1A：披薩屋 (連續量)
+            pizzaDenom: 8,
+            pizzaSelected: [true, true, false, false, false, false, false, false],
+            // 模組 1B：點心盒 (離散量)
+            discreteTheme: 'strawberry',
+            discreteDenom: 6,
+            discreteSelected: [true, true, false, false, false, false],
+            // 模組 2：一公尺分數跑道
+            meterDenom: 5,
+            meterCurrent: 1,
+            autoCountTimer: null,
+            // 模組 4：闖關小測驗（每輪 10 題不重複）
+            quizTotal: 10,
+            quizIndex: 0,
+            quizQuestions: [],
+            quizHistory: [],
+            lastRoundSignatures: new Set(),
+            quizScore: 0,
+            currentQuiz: null,
+            quizAnswered: false,
+            // 模組 3：同分母比大小（預設使用老師舉的例子：8片披薩，哥哥3片 vs 爸爸4/8張）
+            compareTheme: 'pizza',
+            compareDenom: 8,
+            compareLeftCount: 3,
+            compareRightNum: 4,
+            compareConverted: false,
+            compareAnswered: null
+        };
+
+        // ==========================================
+        // 通用垂直分數 HTML 產生器 (分子分母垂直呈現)
+        // ==========================================
+        function frac(num, den, colorClass = '', sizeClass = '') {
+            return `<span class="fraction ${sizeClass} ${colorClass}"><span class="visually-hidden">${den} 分之 ${num}</span><span class="num" aria-hidden="true">${num}</span><span class="den" aria-hidden="true">${den}</span></span>`;
+        }
+
+        // 在 SVG 座標 (cx, cy) 中繪製垂直分數元素
+        function createSVGVerticalFraction(svgNS, cx, cy, num, den, color, fontSize = 12) {
+            const g = document.createElementNS(svgNS, 'g');
+            g.setAttribute('transform', `translate(${cx}, ${cy})`);
+            g.setAttribute('pointer-events', 'none');
+
+            const numEl = document.createElementNS(svgNS, 'text');
+            numEl.setAttribute('x', '0');
+            numEl.setAttribute('y', String(-3));
+            numEl.setAttribute('text-anchor', 'middle');
+            numEl.setAttribute('font-size', String(fontSize));
+            numEl.setAttribute('font-weight', '800');
+            numEl.setAttribute('fill', color);
+            numEl.textContent = String(num);
+
+            const lineEl = document.createElementNS(svgNS, 'line');
+            const halfW = den >= 10 ? 9 : 7.5;
+            lineEl.setAttribute('x1', String(-halfW));
+            lineEl.setAttribute('x2', String(halfW));
+            lineEl.setAttribute('y1', '0.5');
+            lineEl.setAttribute('y2', '0.5');
+            lineEl.setAttribute('stroke', color);
+            lineEl.setAttribute('stroke-width', '1.8');
+            lineEl.setAttribute('stroke-linecap', 'round');
+
+            const denEl = document.createElementNS(svgNS, 'text');
+            denEl.setAttribute('x', '0');
+            denEl.setAttribute('y', String(fontSize + 1));
+            denEl.setAttribute('text-anchor', 'middle');
+            denEl.setAttribute('font-size', String(fontSize));
+            denEl.setAttribute('font-weight', '800');
+            denEl.setAttribute('fill', color);
+            denEl.textContent = String(den);
+
+            g.appendChild(numEl);
+            g.appendChild(lineEl);
+            g.appendChild(denEl);
+            return g;
+        }
+
+        // ==========================================
+        // 分頁切換邏輯 (符合 WAI-ARIA tabs 規範)
+        // ==========================================
+        function switchTab(tabName) {
+            state.currentTab = tabName;
+            stopAutoCount();
+
+            const tabs = ['pizza', 'discrete', 'meter', 'compare', 'quiz'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`section-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                const isSelected = (t === tabName);
+                section.hidden = !isSelected;
+                btn.setAttribute('aria-selected', String(isSelected));
+                if (isSelected) {
+                    btn.className = "px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition bg-white text-amber-800 shadow";
+                    btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                } else {
+                    btn.className = "px-3.5 py-2 rounded-lg font-bold text-sm sm:text-base transition text-white hover:bg-amber-500/50";
+                }
+            });
+
+            if (tabName === 'quiz' && state.quizQuestions.length === 0) {
+                startQuizRound();
+            }
+        }
+
+        // ==========================================
+        // 模組 1A：單位分數披薩屋邏輯 (連續量)
+        // ==========================================
+        function initPizzaControls() {
+            const container = document.getElementById('pizza-denom-buttons');
+            container.innerHTML = '';
+            for (let d = 2; d <= 10; d++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${d}片`;
+                btn.onclick = () => setPizzaDenom(d);
+                btn.setAttribute('aria-pressed', String(d === state.pizzaDenom));
+                btn.className = `py-2 rounded-xl font-bold text-sm transition border-2 min-h-[40px] ${
+                    d === state.pizzaDenom
+                    ? 'bg-amber-500 text-white border-amber-600 shadow-sm'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`;
+                container.appendChild(btn);
+            }
+        }
+
+        function setPizzaDenom(d) {
+            state.pizzaDenom = d;
+            state.pizzaSelected = Array(d).fill(false);
+            state.pizzaSelected[0] = true;
+            initPizzaControls();
+            renderPizza();
+        }
+
+        function togglePizzaSlice(index) {
+            state.pizzaSelected[index] = !state.pizzaSelected[index];
+            renderPizza();
+        }
+
+        function selectAllPizza() {
+            state.pizzaSelected = Array(state.pizzaDenom).fill(true);
+            renderPizza();
+        }
+
+        function resetPizzaSelection() {
+            state.pizzaSelected = Array(state.pizzaDenom).fill(false);
+            renderPizza();
+        }
+
+        function renderPizza() {
+            const svg = document.getElementById('pizza-svg');
+            const ns = "http://www.w3.org/2000/svg";
+            svg.innerHTML = '<title>單位分數披薩互動盤</title>';
+            const d = state.pizzaDenom;
+            const cx = 150, cy = 150, r = 135;
+
+            const plate = document.createElementNS(ns, "circle");
+            plate.setAttribute("cx", cx);
+            plate.setAttribute("cy", cy);
+            plate.setAttribute("r", r + 8);
+            plate.setAttribute("fill", "#F1F5F9");
+            plate.setAttribute("stroke", "#CBD5E1");
+            plate.setAttribute("stroke-width", "3");
+            svg.appendChild(plate);
+
+            for (let i = 0; i < d; i++) {
+                const startAngle = (i * 360 / d) - 90;
+                const endAngle = ((i + 1) * 360 / d) - 90;
+                const isSelected = state.pizzaSelected[i];
+
+                const rad1 = (startAngle * Math.PI) / 180;
+                const rad2 = (endAngle * Math.PI) / 180;
+                const x1 = cx + r * Math.cos(rad1);
+                const y1 = cy + r * Math.sin(rad1);
+                const x2 = cx + r * Math.cos(rad2);
+                const y2 = cy + r * Math.sin(rad2);
+                const largeArcFlag = (360 / d) > 180 ? 1 : 0;
+                const pathData = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
+
+                const group = document.createElementNS(ns, "g");
+                group.setAttribute("class", `pizza-slice ${isSelected ? 'selected' : ''}`);
+                group.setAttribute("role", "button");
+                group.setAttribute("tabindex", "0");
+                group.setAttribute("aria-pressed", String(isSelected));
+                group.setAttribute("aria-label", `第 ${i + 1} 片，${d} 分之 1 張披薩`);
+                group.onclick = () => togglePizzaSlice(i);
+                group.onkeydown = (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        togglePizzaSlice(i);
+                    }
+                };
+
+                const slice = document.createElementNS(ns, "path");
+                slice.setAttribute("d", pathData);
+                slice.setAttribute("fill", isSelected ? "#FBBF24" : "#FEF3C7");
+                slice.setAttribute("stroke", "#B45309");
+                slice.setAttribute("stroke-width", "2.5");
+                group.appendChild(slice);
+
+                const crustR = r - 12;
+                const cx1 = cx + crustR * Math.cos(rad1);
+                const cy1 = cy + crustR * Math.sin(rad1);
+                const cx2 = cx + crustR * Math.cos(rad2);
+                const cy2 = cy + crustR * Math.sin(rad2);
+                const crustPath = `M ${x1} ${y1} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2} ${y2} L ${cx2} ${cy2} A ${crustR} ${crustR} 0 ${largeArcFlag} 0 ${cx1} ${cy1} Z`;
+                const crust = document.createElementNS(ns, "path");
+                crust.setAttribute("d", crustPath);
+                crust.setAttribute("fill", isSelected ? "#D97706" : "#FCD34D");
+                group.appendChild(crust);
+
+                const midAngle = ((startAngle + endAngle) / 2) * Math.PI / 180;
+                const pepR = r * 0.67;
+                const pep = document.createElementNS(ns, "circle");
+                pep.setAttribute("cx", cx + pepR * Math.cos(midAngle));
+                pep.setAttribute("cy", cy + pepR * Math.sin(midAngle));
+                pep.setAttribute("r", d > 8 ? "8" : "10");
+                pep.setAttribute("fill", isSelected ? "#EF4444" : "#FCA5A5");
+                group.appendChild(pep);
+
+                // 在切片內放置垂直分數 (1 / d)
+                const textR = r * 0.44;
+                const tx = cx + textR * Math.cos(midAngle);
+                const ty = cy + textR * Math.sin(midAngle);
+                const fracSvg = createSVGVerticalFraction(ns, tx, ty, 1, d, isSelected ? "#78350F" : "#92400E", d > 8 ? 10 : 12);
+                group.appendChild(fracSvg);
+
+                svg.appendChild(group);
+            }
+
+            updatePizzaExplanation();
+        }
+
+        function updatePizzaExplanation() {
+            const d = state.pizzaDenom;
+            const count = state.pizzaSelected.filter(Boolean).length;
+
+            document.getElementById('pizza-step1-text').innerHTML = `
+                一張披薩平分成 <span class="font-black text-amber-600 text-2xl">${d}</span> 片，<br>
+                每一片是 ${frac(1, d, 'text-amber-600', 'fraction-lg')} 張，
+                也就是 <strong class="text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg inline-block">1 個 ${frac(1, d, 'text-amber-800', 'fraction-sm')} 張</strong>披薩。
+            `;
+
+            const blocksContainer = document.getElementById('pizza-unit-blocks');
+            blocksContainer.innerHTML = '';
+            if (count === 0) {
+                blocksContainer.innerHTML = `<span class="text-slate-500 text-sm">尚未點選任何披薩切片（0 個 ${frac(1, d, 'text-slate-600', 'fraction-sm')} 張）</span>`;
+            } else {
+                for (let i = 0; i < count; i++) {
+                    const badge = document.createElement('div');
+                    badge.className = "bg-emerald-100 border border-emerald-400 text-emerald-800 font-bold px-2.5 py-1 rounded-lg text-sm flex items-center gap-1";
+                    badge.innerHTML = `<span aria-hidden="true">🍕</span>${frac(1, d, 'text-emerald-800', 'fraction-sm')}`;
+                    blocksContainer.appendChild(badge);
+                }
+            }
+
+            const summaryEl = document.getElementById('pizza-summary-text');
+            if (count === 0) {
+                summaryEl.innerHTML = `目前拿了 <strong class="text-slate-600 text-2xl">0</strong> 片，是 <strong class="text-slate-600">0 個 ${frac(1, d, 'text-slate-600', 'fraction-sm')} 張</strong>披薩，也就是 <strong class="text-slate-600">0 張</strong>披薩。`;
+            } else {
+                summaryEl.innerHTML = `
+                    其中的 <strong class="text-emerald-600 text-2xl">${count}</strong> 片，
+                    是 <strong class="text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg inline-block">${count} 個 ${frac(1, d, 'text-emerald-800', 'fraction-sm')} 張</strong>披薩，
+                    合起來是 ${frac(count, d, 'text-emerald-600', 'fraction-lg')} 張披薩。
+                `;
+            }
+
+            const wholeAlert = document.getElementById('pizza-whole-alert');
+            const wholeText = document.getElementById('pizza-whole-text');
+            if (count === d) {
+                wholeAlert.classList.remove('hidden');
+                wholeText.innerHTML = `太棒了！${d} 個 ${frac(1, d, 'text-amber-900', 'fraction-sm')} 張合起來是 ${frac(d, d, 'text-amber-900', 'fraction-sm')} 張，也就是完整的 <strong>1 張</strong>披薩！`;
+            } else {
+                wholeAlert.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 模組 1B：離散量點心盒邏輯
+        // ==========================================
+        function initDiscreteControls() {
+            const themeContainer = document.getElementById('discrete-theme-buttons');
+            themeContainer.innerHTML = '';
+            Object.entries(DISCRETE_THEMES).forEach(([key, info]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${info.icon} ${info.name}`;
+                btn.onclick = () => {
+                    state.discreteTheme = key;
+                    initDiscreteControls();
+                    renderDiscrete();
+                };
+                btn.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition min-h-[36px] ${
+                    state.discreteTheme === key
+                    ? 'bg-rose-500 text-white shadow-sm'
+                    : 'text-rose-800 hover:bg-rose-100'
+                }`;
+                themeContainer.appendChild(btn);
+            });
+
+            const denomContainer = document.getElementById('discrete-denom-buttons');
+            denomContainer.innerHTML = '';
+            const themeInfo = DISCRETE_THEMES[state.discreteTheme];
+            for (let d = 2; d <= 10; d++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${d}${themeInfo.unitCount}`;
+                btn.onclick = () => setDiscreteDenom(d);
+                btn.setAttribute('aria-pressed', String(d === state.discreteDenom));
+                btn.className = `py-2 rounded-xl font-bold text-sm transition border-2 min-h-[40px] ${
+                    d === state.discreteDenom
+                    ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                    : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                }`;
+                denomContainer.appendChild(btn);
+            }
+        }
+
+        function setDiscreteDenom(d) {
+            state.discreteDenom = d;
+            state.discreteSelected = Array(d).fill(false);
+            state.discreteSelected[0] = true;
+            initDiscreteControls();
+            renderDiscrete();
+        }
+
+        function toggleDiscreteSlot(index) {
+            state.discreteSelected[index] = !state.discreteSelected[index];
+            renderDiscrete();
+        }
+
+        function selectAllDiscrete() {
+            state.discreteSelected = Array(state.discreteDenom).fill(true);
+            renderDiscrete();
+        }
+
+        function resetDiscreteSelection() {
+            state.discreteSelected = Array(state.discreteDenom).fill(false);
+            renderDiscrete();
+        }
+
+        function getBoxGridColsClass(d) {
+            if (d <= 2) return 'grid-cols-2 max-w-xs mx-auto';
+            if (d === 3) return 'grid-cols-3 max-w-sm mx-auto';
+            if (d === 4) return 'grid-cols-2 max-w-xs mx-auto';
+            if (d === 5) return 'grid-cols-5';
+            if (d === 6 || d === 9) return 'grid-cols-3 max-w-md mx-auto';
+            if (d === 7 || d === 8) return 'grid-cols-4 max-w-md mx-auto';
+            return 'grid-cols-5';
+        }
+
+        function renderDiscrete() {
+            const d = state.discreteDenom;
+            const theme = DISCRETE_THEMES[state.discreteTheme];
+            const count = state.discreteSelected.filter(Boolean).length;
+
+            document.getElementById('discrete-box-title').textContent = `${theme.boxName}（整體 1 ${theme.unitWhole}）`;
+            document.getElementById('discrete-box-count-badge').textContent = `1 ${theme.unitWhole}有 ${d} ${theme.unitCount}`;
+
+            const tray = document.getElementById('discrete-tray-grid');
+            tray.className = `grid gap-3 ${getBoxGridColsClass(d)}`;
+            tray.innerHTML = '';
+
+            for (let i = 0; i < d; i++) {
+                const isSelected = state.discreteSelected[i];
+                const slot = document.createElement('button');
+                slot.type = 'button';
+                slot.onclick = () => toggleDiscreteSlot(i);
+                slot.setAttribute('aria-pressed', String(isSelected));
+                slot.setAttribute('aria-label', `第 ${i + 1} ${theme.unitCount}，${d} 分之 1 ${theme.unitWhole}`);
+                slot.className = `treat-slot rounded-2xl p-2 flex flex-col items-center justify-center border-2 ${
+                    isSelected
+                    ? 'selected bg-amber-100 border-rose-500 shadow-md ring-2 ring-rose-200'
+                    : 'bg-white/80 border-dashed border-rose-300 hover:bg-rose-50'
+                }`;
+
+                slot.innerHTML = `
+                    <span class="text-3xl sm:text-4xl transition ${isSelected ? '' : 'opacity-30 grayscale'}" aria-hidden="true">${theme.icon}</span>
+                    <span class="mt-1 text-xs font-bold ${isSelected ? 'text-rose-800' : 'text-slate-400'}">
+                        ${frac(1, d, isSelected ? 'text-rose-800' : 'text-slate-400', 'fraction-sm')}
+                    </span>
+                `;
+                tray.appendChild(slot);
+            }
+
+            // 更新右側解說
+            document.getElementById('discrete-step1-text').innerHTML = `
+                ${theme.boxName}有 <span class="font-black text-rose-600 text-2xl">${d}</span> ${theme.unitCount}（平分成 ${d} 份），<br>
+                每一${theme.unitCount}是 ${frac(1, d, 'text-rose-600', 'fraction-lg')} ${theme.unitWhole}，
+                也就是 <strong class="text-rose-800 bg-rose-100 px-2.5 py-1 rounded-lg inline-block">1 個 ${frac(1, d, 'text-rose-800', 'fraction-sm')} ${theme.unitWhole}</strong>。
+            `;
+
+            const blocks = document.getElementById('discrete-unit-blocks');
+            blocks.innerHTML = '';
+            if (count === 0) {
+                blocks.innerHTML = `<span class="text-slate-500 text-sm">尚未拿取任何${theme.name}（0 個 ${frac(1, d, 'text-slate-600', 'fraction-sm')} ${theme.unitWhole}）</span>`;
+            } else {
+                for (let i = 0; i < count; i++) {
+                    const badge = document.createElement('div');
+                    badge.className = "bg-emerald-100 border border-emerald-400 text-emerald-800 font-bold px-2.5 py-1 rounded-lg text-sm flex items-center gap-1";
+                    badge.innerHTML = `<span aria-hidden="true">${theme.icon}</span>${frac(1, d, 'text-emerald-800', 'fraction-sm')}`;
+                    blocks.appendChild(badge);
+                }
+            }
+
+            const summaryEl = document.getElementById('discrete-summary-text');
+            if (count === 0) {
+                summaryEl.innerHTML = `目前拿了 <strong class="text-slate-600 text-2xl">0</strong> ${theme.unitCount}，是 <strong class="text-slate-600">0 個 ${frac(1, d, 'text-slate-600', 'fraction-sm')} ${theme.unitWhole}</strong>，也就是 <strong class="text-slate-600">0 ${theme.unitWhole}</strong>。`;
+            } else {
+                summaryEl.innerHTML = `
+                    拿了 <strong class="text-emerald-600 text-2xl">${count}</strong> ${theme.unitCount}，
+                    是 <strong class="text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg inline-block">${count} 個 ${frac(1, d, 'text-emerald-800', 'fraction-sm')} ${theme.unitWhole}</strong>，
+                    合起來是 ${frac(count, d, 'text-emerald-600', 'fraction-lg')} ${theme.unitWhole}${theme.name}。
+                `;
+            }
+
+            document.getElementById('discrete-unit-tip-text').innerHTML = `
+                <strong>單位小叮嚀：</strong>「<strong class="text-sky-700">${count} ${theme.unitCount}</strong>」是點心的個數，
+                「${frac(count, d, 'text-sky-700', 'fraction-sm')} <strong class="text-sky-700">${theme.unitWhole}</strong>」是以整盒為 1 的分數喔！（別把 ${count} ${theme.unitCount}誤寫成 ${count} ${theme.unitWhole}）
+            `;
+
+            const wholeAlert = document.getElementById('discrete-whole-alert');
+            const wholeText = document.getElementById('discrete-whole-text');
+            if (count === d) {
+                wholeAlert.classList.remove('hidden');
+                wholeText.innerHTML = `太棒了！${d} ${theme.unitCount}就是 ${d} 個 ${frac(1, d, 'text-rose-900', 'fraction-sm')} ${theme.unitWhole}，合起來是 ${frac(d, d, 'text-rose-900', 'fraction-sm')} ${theme.unitWhole}，也就是完整的 <strong>1 ${theme.unitWhole}</strong>！`;
+            } else {
+                wholeAlert.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 模組 2：一公尺分數跑道邏輯 (朝右跑 + 垂直分數)
+        // ==========================================
+        function initMeterControls() {
+            const container = document.getElementById('meter-denom-buttons');
+            container.innerHTML = '';
+            for (let d = 2; d <= 10; d++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${d}等份`;
+                btn.onclick = () => setMeterDenom(d);
+                btn.setAttribute('aria-pressed', String(d === state.meterDenom));
+                btn.className = `px-3 py-2 rounded-xl font-bold text-sm transition border-2 min-h-[40px] ${
+                    d === state.meterDenom
+                    ? 'bg-sky-500 text-white border-sky-600 shadow-sm'
+                    : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
+                }`;
+                container.appendChild(btn);
+            }
+        }
+
+        function setMeterDenom(d) {
+            stopAutoCount();
+            state.meterDenom = d;
+            if (state.meterCurrent > d) {
+                state.meterCurrent = d;
+            }
+            initMeterControls();
+            renderMeter();
+        }
+
+        function setMeterPosition(pos) {
+            stopAutoCount();
+            state.meterCurrent = pos;
+            renderMeter();
+        }
+
+        function stepMeter(delta) {
+            stopAutoCount();
+            const nextPos = state.meterCurrent + delta;
+            if (nextPos >= 0 && nextPos <= state.meterDenom) {
+                state.meterCurrent = nextPos;
+                renderMeter();
+            }
+        }
+
+        function renderMeter() {
+            const d = state.meterDenom;
+            const cur = state.meterCurrent;
+
+            const bar = document.getElementById('meter-bar');
+            bar.innerHTML = '';
+            for (let i = 1; i <= d; i++) {
+                const seg = document.createElement('button');
+                seg.type = 'button';
+                const isFilled = i <= cur;
+                seg.onclick = () => setMeterPosition(i);
+                seg.setAttribute('aria-label', `跳到第 ${i} 格，${d} 分之 ${i} 公尺`);
+                seg.className = `track-segment flex-1 h-full flex items-center justify-center font-bold text-xs sm:text-sm border-r-2 last:border-r-0 border-slate-400 ${
+                    isFilled
+                    ? 'bg-sky-400 text-white'
+                    : 'bg-white text-slate-500 hover:bg-sky-50'
+                }`;
+                seg.innerHTML = frac(1, d, isFilled ? 'text-white' : 'text-slate-500', 'fraction-sm');
+                bar.appendChild(seg);
+            }
+
+            const ticks = document.getElementById('meter-ticks');
+            ticks.innerHTML = '';
+            for (let i = 0; i <= d; i++) {
+                const percent = (i / d) * 100;
+                const tickWrapper = document.createElement('button');
+                tickWrapper.type = 'button';
+                tickWrapper.style.left = `${percent}%`;
+                tickWrapper.className = "absolute top-0 -translate-x-1/2 flex flex-col items-center cursor-pointer px-1 rounded";
+                tickWrapper.onclick = () => setMeterPosition(i);
+                tickWrapper.setAttribute('aria-label', i === 0 ? '起點 0 公尺' : `刻度 ${d} 分之 ${i} 公尺`);
+
+                const isCurrent = i === cur;
+                const line = document.createElement('div');
+                line.className = `mb-1 ${isCurrent ? 'bg-sky-600 h-3 w-1' : 'bg-slate-400 h-2 w-0.5'}`;
+
+                const label = document.createElement('div');
+                label.className = `px-1.5 py-0.5 rounded font-bold text-xs sm:text-sm transition flex items-center gap-0.5 ${
+                    isCurrent
+                    ? 'bg-sky-600 text-white scale-110 shadow'
+                    : 'text-slate-700 hover:bg-slate-200'
+                }`;
+
+                if (i === 0) {
+                    label.textContent = '0';
+                } else if (i === d) {
+                    label.innerHTML = `${frac(d, d, isCurrent ? 'text-white' : 'text-slate-700', 'fraction-sm')}<span class="text-[11px] font-black">(1)</span>`;
+                } else {
+                    label.innerHTML = frac(i, d, isCurrent ? 'text-white' : 'text-slate-700', 'fraction-sm');
+                }
+
+                tickWrapper.appendChild(line);
+                tickWrapper.appendChild(label);
+                ticks.appendChild(tickWrapper);
+            }
+
+            const runner = document.getElementById('meter-runner');
+            runner.style.left = `${(cur / d) * 100}%`;
+
+            document.getElementById('btn-meter-prev').disabled = (cur <= 0);
+            document.getElementById('btn-meter-next').disabled = (cur >= d);
+
+            const statusText = document.getElementById('meter-status-text');
+            if (cur === 0) {
+                statusText.innerHTML = `現在在起點 <strong class="text-slate-600">0 公尺</strong>，準備向右出發囉！`;
+            } else if (cur === d) {
+                statusText.innerHTML = `
+                    走了 <strong class="text-sky-600">${cur}</strong> 格，是 <strong class="text-sky-700">${cur} 個 ${frac(1, d, 'text-sky-700', 'fraction-sm')} 公尺</strong>，
+                    合起來是 ${frac(cur, d, 'text-sky-600', 'fraction-lg')} 公尺，也就是 <strong class="text-amber-600 underline">1 公尺</strong>！
+                `;
+            } else {
+                statusText.innerHTML = `
+                    走了 <strong class="text-sky-600">${cur}</strong> 格，是 <strong class="text-sky-700">${cur} 個 ${frac(1, d, 'text-sky-700', 'fraction-sm')} 公尺</strong>，
+                    合起來是 ${frac(cur, d, 'text-sky-600', 'fraction-lg')} 公尺。
+                `;
+            }
+
+            const seqList = document.getElementById('meter-sequence-list');
+            seqList.innerHTML = '';
+            for (let i = 1; i <= d; i++) {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.onclick = () => setMeterPosition(i);
+                const isActive = i === cur;
+                const isPassed = i < cur;
+
+                let styleClass = "bg-white text-slate-600 border-slate-300";
+                let fracColor = "text-slate-700";
+                if (isActive) {
+                    styleClass = "bg-amber-500 text-white border-amber-600 scale-105 shadow-md ring-2 ring-amber-300";
+                    fracColor = "text-white";
+                } else if (isPassed) {
+                    styleClass = "bg-sky-100 text-sky-800 border-sky-300";
+                    fracColor = "text-sky-800";
+                }
+
+                item.className = `px-3 py-1.5 rounded-xl border-2 font-black text-sm sm:text-base transition flex items-center gap-1 ${styleClass}`;
+                item.innerHTML = i === d
+                    ? `${frac(i, d, fracColor, 'fraction-sm')} <span>(1公尺)</span>`
+                    : `${frac(i, d, fracColor, 'fraction-sm')} <span>公尺</span>`;
+                seqList.appendChild(item);
+
+                if (i < d) {
+                    const arrow = document.createElement('span');
+                    arrow.className = "text-slate-400 font-bold";
+                    arrow.setAttribute('aria-hidden', 'true');
+                    arrow.textContent = "➔";
+                    seqList.appendChild(arrow);
+                }
+            }
+        }
+
+        function playMeterSequence() {
+            if (state.autoCountTimer) {
+                stopAutoCount();
+                return;
+            }
+            const btn = document.getElementById('btn-auto-count');
+            btn.innerHTML = `<span>⏹️</span> 停止自動數數`;
+            btn.classList.replace('bg-amber-500', 'bg-rose-500');
+
+            state.meterCurrent = 0;
+            renderMeter();
+
+            state.autoCountTimer = setInterval(() => {
+                if (state.meterCurrent < state.meterDenom) {
+                    state.meterCurrent++;
+                    renderMeter();
+                } else {
+                    stopAutoCount();
+                }
+            }, 900);
+        }
+
+        function stopAutoCount() {
+            if (state.autoCountTimer) {
+                clearInterval(state.autoCountTimer);
+                state.autoCountTimer = null;
+                const btn = document.getElementById('btn-auto-count');
+                if (btn) {
+                    btn.innerHTML = `<span>▶️</span> 自動依序數數看`;
+                    btn.classList.replace('bg-rose-500', 'bg-amber-500');
+                }
+            }
+        }
+
+        // ==========================================
+        // 模組 4：闖關小測驗邏輯 (每輪 10 題不重複 + 成績結算)
+        // ==========================================
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function buildSingleQuizQuestion(type) {
+            const denom = Math.floor(Math.random() * 7) + 3; // 3 到 9
+            let signature = '';
+            let badgeText = '';
+            let questionHTML = '';
+            let visualHTML = '';
+            let correctKey = '';
+            let correctDisplayHTML = '';
+            let optionItems = [];
+
+            if (type === 0) {
+                const items = [
+                    { name: '大餅', unit: '塊' },
+                    { name: '披薩', unit: '張' },
+                    { name: '蔥油餅', unit: '張' },
+                    { name: '圓形蛋糕', unit: '個' }
+                ];
+                const item = items[Math.floor(Math.random() * items.length)];
+                signature = `t0-${denom}-${item.name}`;
+                badgeText = '觀念題：認識單位分數';
+                questionHTML = `把一${item.unit}${item.name}平分成 <span class="text-purple-700">${denom}</span> 份，其中的 <span class="text-purple-700">1</span> 份是多少${item.unit}${item.name}？`;
+                correctKey = `1/${denom}`;
+                correctDisplayHTML = `${frac(1, denom, 'text-emerald-800', 'fraction-sm')} ${item.unit}`;
+                optionItems = [
+                    { key: `1/${denom}`, html: `${frac(1, denom, '', 'fraction-sm')} ${item.unit}` },
+                    { key: `${denom}/1`, html: `${frac(denom, 1, '', 'fraction-sm')} ${item.unit}` },
+                    { key: `1/${denom + 1}`, html: `${frac(1, denom + 1, '', 'fraction-sm')} ${item.unit}` },
+                    { key: `${denom - 1}/${denom}`, html: `${frac(denom - 1, denom, '', 'fraction-sm')} ${item.unit}` }
+                ];
+            } else if (type === 1) {
+                const num = Math.floor(Math.random() * (denom - 1)) + 2;
+                signature = `t1-${denom}-${num}`;
+                badgeText = '應用題：幾個單位分數';
+                questionHTML = `<span class="text-purple-700">${num}</span> 個 ${frac(1, denom, 'text-purple-700', 'fraction-sm')} 公尺合起來是多少公尺？`;
+
+                visualHTML = `<div class="flex border-2 border-purple-400 rounded-lg overflow-hidden w-64 h-8 bg-white">`;
+                for (let i = 0; i < denom; i++) {
+                    visualHTML += `<div class="flex-1 border-r last:border-r-0 border-purple-300 ${i < num ? 'bg-purple-400' : ''}"></div>`;
+                }
+                visualHTML += `</div>`;
+
+                correctKey = `${num}/${denom}`;
+                correctDisplayHTML = num === denom
+                    ? `${frac(num, denom, 'text-emerald-800', 'fraction-sm')} 公尺 (1 公尺)`
+                    : `${frac(num, denom, 'text-emerald-800', 'fraction-sm')} 公尺`;
+                optionItems = [
+                    { key: `${num}/${denom}`, html: num === denom ? `${frac(num, denom, '', 'fraction-sm')} 公尺 (1 公尺)` : `${frac(num, denom, '', 'fraction-sm')} 公尺` },
+                    { key: `1/${denom}`, html: `${frac(1, denom, '', 'fraction-sm')} 公尺` },
+                    { key: `${denom}/${num}`, html: `${frac(denom, num, '', 'fraction-sm')} 公尺` },
+                    { key: `${num - 1}/${denom}`, html: `${frac(num - 1, denom, '', 'fraction-sm')} 公尺` }
+                ];
+            } else if (type === 2) {
+                const start = Math.floor(Math.random() * (denom - 2)) + 1;
+                const ansNum = start + 2;
+                signature = `t2-${denom}-${start}`;
+                badgeText = '序列題：分數數詞接龍';
+                questionHTML = `數數看，下一個分數是什麼？<br>
+                    <span class="inline-flex items-center gap-2 mt-3 bg-white px-4 py-2 rounded-xl border border-purple-200 text-purple-700">
+                        ${frac(start, denom, 'text-purple-700')} <span>➔</span> ${frac(start + 1, denom, 'text-purple-700')} <span>➔</span> <span>( ？ )</span>
+                    </span>`;
+                correctKey = `${ansNum}/${denom}`;
+                correctDisplayHTML = ansNum === denom
+                    ? `${frac(ansNum, denom, 'text-emerald-800', 'fraction-sm')} (1)`
+                    : frac(ansNum, denom, 'text-emerald-800', 'fraction-sm');
+                optionItems = [
+                    { key: `${ansNum}/${denom}`, html: ansNum === denom ? `${frac(ansNum, denom, '', 'fraction-sm')} (1)` : frac(ansNum, denom, '', 'fraction-sm') },
+                    { key: `${ansNum}/${denom + 1}`, html: frac(ansNum, denom + 1, '', 'fraction-sm') },
+                    { key: `${start}/${denom}`, html: frac(start, denom, '', 'fraction-sm') },
+                    { key: `${ansNum + 1}/${denom}`, html: frac(ansNum + 1, denom, '', 'fraction-sm') }
+                ];
+            } else if (type === 3) {
+                const num = Math.floor(Math.random() * (denom - 1)) + 1;
+                const snacks = [
+                    { name: '草莓', icon: '🍓', unit: '顆' },
+                    { name: '杯子蛋糕', icon: '🧁', unit: '個' },
+                    { name: '餅乾', icon: '🍪', unit: '片' }
+                ];
+                const snack = snacks[Math.floor(Math.random() * snacks.length)];
+                signature = `t3-${denom}-${num}-${snack.name}`;
+                badgeText = '離散量題：一盒有幾顆';
+                questionHTML = `一盒${snack.name}有 <span class="text-purple-700">${denom}</span> ${snack.unit}，妹妹拿了其中的 <span class="text-purple-700">${num}</span> ${snack.unit}，是拿了多少盒${snack.name}？`;
+
+                visualHTML = `<div class="inline-flex flex-wrap gap-1.5 bg-white border-2 border-purple-300 rounded-xl p-2.5 max-w-xs justify-center">`;
+                for (let i = 0; i < denom; i++) {
+                    visualHTML += `<span class="text-2xl ${i < num ? '' : 'opacity-25 grayscale'}" aria-hidden="true">${snack.icon}</span>`;
+                }
+                visualHTML += `</div>`;
+
+                correctKey = `${num}/${denom}`;
+                correctDisplayHTML = `${frac(num, denom, 'text-emerald-800', 'fraction-sm')} 盒`;
+                optionItems = [
+                    { key: `${num}/${denom}`, html: `${frac(num, denom, '', 'fraction-sm')} 盒` },
+                    { key: `${num}/1`, html: `${num} 盒` },
+                    { key: `${denom}/${num}`, html: `${frac(denom, num, '', 'fraction-sm')} 盒` },
+                    { key: `1/${denom}`, html: `${frac(1, denom, '', 'fraction-sm')} 盒` }
+                ];
+            } else {
+                const compDenom = Math.floor(Math.random() * 6) + 4; // 4 到 9
+                const a = Math.floor(Math.random() * (compDenom - 1)) + 1;
+                let b = Math.floor(Math.random() * (compDenom - 1)) + 1;
+                if (a === b && Math.random() < 0.7) {
+                    b = a < compDenom ? a + 1 : a - 1;
+                }
+                const scenarios = [
+                    { item: '一張披薩', unitCount: '片', unitWhole: '張', verb: '吃了', left: '哥哥', leftIcon: '👦', right: '爸爸', rightIcon: '👨' },
+                    { item: '一盒蛋塔', unitCount: '顆', unitWhole: '盒', verb: '拿了', left: '妹妹', leftIcon: '👧', right: '姐姐', rightIcon: '👩' },
+                    { item: '一條蛋糕', unitCount: '塊', unitWhole: '條', verb: '吃了', left: '小明', leftIcon: '🧒', right: '小美', rightIcon: '👧' }
+                ];
+                const sc = scenarios[Math.floor(Math.random() * scenarios.length)];
+                signature = `t4-${compDenom}-${a}-${b}-${sc.left}`;
+                badgeText = '比大小題：不同單位比一比';
+                questionHTML = `${sc.item}平分成 <span class="text-purple-700">${compDenom}</span> ${sc.unitCount}，${sc.left}${sc.verb} <span class="text-purple-700">${a} ${sc.unitCount}</span>，${sc.right}${sc.verb} ${frac(b, compDenom, 'text-purple-700', 'fraction-sm')} ${sc.unitWhole}，誰${sc.verb}比較多？`;
+
+                if (a > b) {
+                    correctKey = 'left';
+                    correctDisplayHTML = `${sc.left}比較多 (${frac(a, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole} ＞ ${frac(b, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole})`;
+                } else if (a < b) {
+                    correctKey = 'right';
+                    correctDisplayHTML = `${sc.right}比較多 (${frac(a, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole} ＜ ${frac(b, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole})`;
+                } else {
+                    correctKey = 'equal';
+                    correctDisplayHTML = `一樣多 (${frac(a, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole} ＝ ${frac(b, compDenom, 'text-emerald-800', 'fraction-sm')} ${sc.unitWhole})`;
+                }
+
+                optionItems = [
+                    { key: 'left', html: `${sc.leftIcon} ${sc.left}${sc.verb}比較多` },
+                    { key: 'right', html: `${sc.rightIcon} ${sc.right}${sc.verb}比較多` },
+                    { key: 'equal', html: `🤝 兩個人一樣多` },
+                    { key: 'unknown', html: `❓ 單位不同，無法比較` }
+                ];
+            }
+
+            const seen = new Set();
+            optionItems = optionItems.filter(item => {
+                if (seen.has(item.key)) return false;
+                seen.add(item.key);
+                return true;
+            });
+            while (optionItems.length < 4) {
+                const randNum = Math.floor(Math.random() * 8) + 1;
+                const key = `${randNum}/10`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    optionItems.push({ key, html: frac(randNum, 10, '', 'fraction-sm') });
+                }
+            }
+            shuffleArray(optionItems);
+
+            return { signature, badgeText, questionHTML, visualHTML, correctKey, correctDisplayHTML, optionItems };
+        }
+
+        function createUniqueQuizRound(total = 10) {
+            const types = [0, 1, 2, 3, 4];
+            const roundUsed = new Set();
+            const questions = [];
+
+            // 每種題型平均抽 2 題，確保不重複且題型均衡
+            const targetTypes = [];
+            for (let i = 0; i < total; i++) {
+                targetTypes.push(types[i % types.length]);
+            }
+            shuffleArray(targetTypes);
+
+            targetTypes.forEach(type => {
+                let candidate = null;
+                // 優先避開本輪與上一輪剛考過的完全相同題目
+                for (let attempt = 0; attempt < 60; attempt++) {
+                    const q = buildSingleQuizQuestion(type);
+                    const avoidLast = attempt < 40 ? !state.lastRoundSignatures.has(q.signature) : true;
+                    if (!roundUsed.has(q.signature) && avoidLast) {
+                        candidate = q;
+                        break;
+                    }
+                }
+                if (!candidate) {
+                    candidate = buildSingleQuizQuestion(type);
+                }
+                roundUsed.add(candidate.signature);
+                questions.push(candidate);
+            });
+
+            state.lastRoundSignatures = roundUsed;
+            return questions;
+        }
+
+        function startQuizRound() {
+            state.quizQuestions = createUniqueQuizRound(state.quizTotal);
+            state.quizIndex = 0;
+            state.quizScore = 0;
+            state.quizHistory = [];
+            state.quizAnswered = false;
+
+            document.getElementById('quiz-score').textContent = '0';
+            document.getElementById('quiz-total-num').textContent = String(state.quizTotal);
+            document.getElementById('quiz-summary').classList.add('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+
+            renderCurrentQuizQuestion();
+        }
+
+        function renderCurrentQuizQuestion() {
+            const q = state.quizQuestions[state.quizIndex];
+            state.currentQuiz = q;
+            state.quizAnswered = false;
+
+            const currentNum = state.quizIndex + 1;
+            document.getElementById('quiz-current-num').textContent = String(currentNum);
+            document.getElementById('quiz-progress-bar').style.width = `${(currentNum / state.quizTotal) * 100}%`;
+
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            const nextBtn = document.getElementById('btn-next-quiz');
+            nextBtn.classList.add('hidden');
+            nextBtn.textContent = currentNum >= state.quizTotal ? '查看闖關結果 🏆' : '下一題 ➡️';
+
+            document.getElementById('quiz-type-badge').textContent = q.badgeText;
+            document.getElementById('quiz-question').innerHTML = q.questionHTML;
+            document.getElementById('quiz-visual').innerHTML = q.visualHTML;
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            q.optionItems.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.key = item.key;
+                btn.className = "quiz-opt-btn p-4 rounded-2xl border-2 border-slate-200 hover:border-purple-400 hover:bg-purple-50 font-bold text-lg text-slate-700 transition text-center flex items-center justify-center min-h-[64px]";
+                btn.innerHTML = item.html;
+                btn.onclick = () => checkQuizAnswer(btn, item);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkQuizAnswer(btnEl, selectedItem) {
+            if (state.quizAnswered) return;
+            state.quizAnswered = true;
+
+            const isCorrect = selectedItem.key === state.currentQuiz.correctKey;
+            const feedback = document.getElementById('quiz-feedback');
+            const allBtns = document.querySelectorAll('.quiz-opt-btn');
+
+            allBtns.forEach(b => {
+                b.disabled = true;
+                if (b.dataset.key === state.currentQuiz.correctKey) {
+                    b.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+                }
+            });
+
+            if (isCorrect) {
+                state.quizScore += 10;
+                document.getElementById('quiz-score').textContent = state.quizScore;
+                feedback.className = "p-4 rounded-2xl font-bold text-lg text-center bg-emerald-100 text-emerald-800 border border-emerald-300 leading-relaxed";
+                feedback.innerHTML = "🎉 答對了！你真棒！加 10 分！";
+            } else {
+                btnEl.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+                feedback.className = "p-4 rounded-2xl font-bold text-lg text-center bg-rose-100 text-rose-800 border border-rose-300 leading-relaxed";
+                feedback.innerHTML = `💪 再加油喔！正確答案是：<span class="inline-block bg-white px-2.5 py-0.5 rounded-lg border border-rose-200">${state.currentQuiz.correctDisplayHTML}</span>`;
+            }
+
+            state.quizHistory.push({
+                index: state.quizIndex + 1,
+                questionHTML: state.currentQuiz.questionHTML,
+                selectedHTML: selectedItem.html,
+                correctDisplayHTML: state.currentQuiz.correctDisplayHTML,
+                isCorrect
+            });
+
+            feedback.classList.remove('hidden');
+            document.getElementById('btn-next-quiz').classList.remove('hidden');
+        }
+
+        function nextQuizStep() {
+            if (state.quizIndex + 1 < state.quizTotal) {
+                state.quizIndex++;
+                renderCurrentQuizQuestion();
+            } else {
+                showQuizSummary();
+            }
+        }
+
+        function showQuizSummary() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            document.getElementById('quiz-summary').classList.remove('hidden');
+
+            const correctCount = state.quizHistory.filter(h => h.isCorrect).length;
+            const score = state.quizScore;
+
+            document.getElementById('quiz-summary-correct').textContent = String(correctCount);
+            document.getElementById('quiz-summary-score').textContent = String(score);
+
+            let stars = '⭐';
+            let comment = '再回去披薩屋、點心盒或比大小玩一玩，下次一定會更進步喔！';
+            if (score >= 90) {
+                stars = '⭐⭐⭐';
+                comment = '太厲害了！你已經完全掌握分數的奧秘，是真正的小小分數達人！';
+            } else if (score >= 60) {
+                stars = '⭐⭐';
+                comment = '表現很棒喔！看看下面答錯的地方，再挑戰一次就能拿滿分！';
+            }
+            document.getElementById('quiz-summary-stars').textContent = stars;
+            document.getElementById('quiz-summary-comment').textContent = comment;
+
+            const reviewList = document.getElementById('quiz-review-list');
+            reviewList.innerHTML = '';
+            state.quizHistory.forEach(item => {
+                const row = document.createElement('div');
+                row.className = `p-3.5 rounded-2xl border-2 text-sm sm:text-base ${
+                    item.isCorrect ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <span class="text-lg shrink-0">${item.isCorrect ? '✅' : '❌'}</span>
+                        <div class="flex-1 space-y-1">
+                            <div class="font-bold text-slate-800 leading-relaxed">第 ${item.index} 題：${item.questionHTML}</div>
+                            <div class="text-slate-700 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <span>你的答案：<strong class="${item.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${item.selectedHTML}</strong></span>
+                                ${item.isCorrect ? '' : `<span>正確答案：<strong class="text-emerald-700">${item.correctDisplayHTML}</strong></span>`}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                reviewList.appendChild(row);
+            });
+        }
+
+        // ==========================================
+        // 模組 4：同分母比大小 (不同單位比較)
+        // ==========================================
+        function initCompareControls() {
+            const themeContainer = document.getElementById('compare-theme-buttons');
+            themeContainer.innerHTML = '';
+            Object.values(COMPARE_THEMES).forEach(t => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = t.label;
+                btn.onclick = () => {
+                    state.compareTheme = t.id;
+                    state.compareConverted = false;
+                    state.compareAnswered = null;
+                    initCompareControls();
+                    renderCompare();
+                };
+                btn.className = `px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition min-h-[38px] ${
+                    state.compareTheme === t.id
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                    : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                }`;
+                themeContainer.appendChild(btn);
+            });
+
+            const denomContainer = document.getElementById('compare-denom-buttons');
+            denomContainer.innerHTML = '';
+            for (let d = 2; d <= 10; d++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${d}份`;
+                btn.onclick = () => {
+                    state.compareDenom = d;
+                    state.compareLeftCount = Math.min(state.compareLeftCount, d);
+                    state.compareRightNum = Math.min(state.compareRightNum, d);
+                    state.compareConverted = false;
+                    state.compareAnswered = null;
+                    initCompareControls();
+                    renderCompare();
+                };
+                btn.className = `px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm border-2 transition min-h-[38px] ${
+                    state.compareDenom === d
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`;
+                denomContainer.appendChild(btn);
+            }
+        }
+
+        function adjustCompareCount(side, delta) {
+            const d = state.compareDenom;
+            if (side === 'left') {
+                const next = state.compareLeftCount + delta;
+                if (next >= 1 && next <= d) {
+                    state.compareLeftCount = next;
+                }
+            } else {
+                const next = state.compareRightNum + delta;
+                if (next >= 1 && next <= d) {
+                    state.compareRightNum = next;
+                }
+            }
+            state.compareAnswered = null;
+            renderCompare();
+        }
+
+        function toggleCompareConversion() {
+            state.compareConverted = !state.compareConverted;
+            renderCompare();
+        }
+
+        function randomCompareProblem() {
+            const themeKeys = Object.keys(COMPARE_THEMES);
+            state.compareTheme = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+            const d = Math.floor(Math.random() * 7) + 4; // 4 到 10
+            state.compareDenom = d;
+            state.compareLeftCount = Math.floor(Math.random() * (d - 1)) + 1;
+            state.compareRightNum = Math.floor(Math.random() * (d - 1)) + 1;
+            if (state.compareLeftCount === state.compareRightNum && Math.random() < 0.75) {
+                state.compareRightNum = state.compareLeftCount < d ? state.compareLeftCount + 1 : state.compareLeftCount - 1;
+            }
+            state.compareConverted = false;
+            state.compareAnswered = null;
+            initCompareControls();
+            renderCompare();
+        }
+
+        // 繪製比較模組中的靜態 SVG 連續量或離散量圖形
+        function buildCompareVisualHTML(theme, denom, filledCount, fillColor, strokeColor) {
+            if (theme.shape === 'circle') {
+                const size = 148, cx = 74, cy = 74, r = 64;
+                let paths = `<circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2" />`;
+                for (let i = 0; i < denom; i++) {
+                    const a1 = ((i * 360 / denom) - 90) * Math.PI / 180;
+                    const a2 = (((i + 1) * 360 / denom) - 90) * Math.PI / 180;
+                    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+                    const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+                    const largeArc = (360 / denom) > 180 ? 1 : 0;
+                    const isFilled = i < filledCount;
+                    paths += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z" fill="${isFilled ? fillColor : '#FFFFFF'}" stroke="${strokeColor}" stroke-width="2" />`;
+                }
+                return `<svg role="img" aria-label="平分成 ${denom} 份，塗色 ${filledCount} 份" viewBox="0 0 ${size} ${size}" class="w-36 h-36">${paths}</svg>`;
+            }
+            if (theme.shape === 'box') {
+                let items = '';
+                const cols = denom <= 4 ? 2 : (denom <= 6 || denom === 9 ? 3 : (denom <= 8 ? 4 : 5));
+                items += `<div class="grid gap-1.5 bg-white p-2.5 rounded-2xl border-2" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); border-color: ${strokeColor};">`;
+                for (let i = 0; i < denom; i++) {
+                    const isFilled = i < filledCount;
+                    items += `<div class="w-9 h-9 rounded-lg flex items-center justify-center border ${isFilled ? 'bg-amber-100 border-amber-400' : 'bg-slate-50 border-dashed border-slate-300 opacity-35 grayscale'}">${theme.icon}</div>`;
+                }
+                items += `</div>`;
+                return items;
+            }
+            // bar 長條蛋糕 / 彩帶
+            let bar = `<div class="w-full max-w-[260px] h-14 rounded-xl border-2 flex overflow-hidden bg-white" style="border-color: ${strokeColor};">`;
+            for (let i = 0; i < denom; i++) {
+                const isFilled = i < filledCount;
+                bar += `<div class="flex-1 border-r last:border-r-0 flex items-center justify-center text-xs font-bold" style="border-color: ${strokeColor}; background-color: ${isFilled ? fillColor : '#FFFFFF'}; color: ${isFilled ? '#1E293B' : '#94A3B8'};"></div>`;
+            }
+            bar += `</div>`;
+            return bar;
+        }
+
+        function checkCompareAnswer(choice) {
+            state.compareAnswered = choice;
+            state.compareConverted = true; // 作答後自動展示換算鷹架協助理解
+            renderCompare();
+        }
+
+        function renderCompare() {
+            const theme = COMPARE_THEMES[state.compareTheme];
+            const d = state.compareDenom;
+            const left = state.compareLeftCount;
+            const right = state.compareRightNum;
+
+            // 題目文字
+            document.getElementById('compare-problem-text').innerHTML = `
+                ${theme.itemName}平分成 <span class="text-indigo-700">${d}</span> ${theme.unitCount}，
+                ${theme.leftShort}${theme.verb} <span class="text-amber-700 bg-amber-100 px-2 py-0.5 rounded">${left} ${theme.unitCount}</span>，
+                ${theme.rightShort}${theme.verb} <span class="text-sky-700 bg-sky-100 px-2 py-0.5 rounded">${frac(right, d, 'text-sky-700', 'fraction-sm')} ${theme.unitWhole}</span>，
+                誰${theme.verb}比較多？
+            `;
+
+            // 左側角色
+            document.getElementById('compare-left-badge').textContent = theme.leftName;
+            document.getElementById('compare-left-visual').innerHTML = buildCompareVisualHTML(theme, d, left, '#FBBF24', '#B45309');
+            document.getElementById('compare-left-raw').innerHTML = `${theme.verb} <span class="text-2xl">${left}</span> ${theme.unitCount}`;
+
+            const leftConvertedEl = document.getElementById('compare-left-converted');
+            if (state.compareConverted) {
+                leftConvertedEl.innerHTML = `
+                    <div class="text-sm sm:text-base font-bold text-amber-800 leading-relaxed">
+                        ${left} ${theme.unitCount} ＝ ${left} 個 ${frac(1, d, 'text-amber-700', 'fraction-sm')} ${theme.unitWhole} ＝
+                        <span class="bg-amber-100 px-2 py-0.5 rounded-lg inline-block">${frac(left, d, 'text-amber-800')} ${theme.unitWhole}</span>
+                    </div>
+                `;
+            } else {
+                leftConvertedEl.innerHTML = `<span class="text-slate-500 text-sm font-bold">目前單位是「${theme.unitCount}」，點下方按鈕換算成「${theme.unitWhole}」！</span>`;
+            }
+
+            // 右側角色
+            document.getElementById('compare-right-badge').textContent = theme.rightName;
+            document.getElementById('compare-right-visual').innerHTML = buildCompareVisualHTML(theme, d, right, '#38BDF8', '#0369A1');
+            document.getElementById('compare-right-raw').innerHTML = `${theme.verb} ${frac(right, d, 'text-sky-700', 'fraction-lg')} ${theme.unitWhole}`;
+            document.getElementById('compare-right-unit-note').innerHTML = `
+                已經是「${theme.unitWhole}」為單位（${right} 個 ${frac(1, d, 'text-sky-700', 'fraction-sm')} ${theme.unitWhole}）
+            `;
+
+            // 換算按鈕文案
+            const convertBtn = document.getElementById('btn-convert-unit');
+            convertBtn.textContent = state.compareConverted
+                ? `🙈 隱藏「${theme.unitWhole}」換算提示`
+                : `🔄 把「${theme.unitCount}」換算成「${theme.unitWhole}」`;
+
+            document.getElementById('compare-scaffold-hint').textContent = state.compareConverted
+                ? `兩邊都是「${theme.unitWhole}」了！分母都是 ${d}，直接比較有幾個單位分數！`
+                : `兩邊單位不同（「${theme.unitCount}」vs「${theme.unitWhole}」），先按按鈕換成同單位再比！`;
+
+            // 中間符號
+            const symbolBox = document.getElementById('compare-symbol-box');
+            const actualRelation = left > right ? 'left' : (left < right ? 'right' : 'equal');
+            const symbolChar = actualRelation === 'left' ? '＞' : (actualRelation === 'right' ? '＜' : '＝');
+
+            if (state.compareAnswered) {
+                symbolBox.textContent = symbolChar;
+                symbolBox.className = "w-16 h-16 rounded-2xl bg-indigo-600 border-4 border-indigo-700 flex items-center justify-center text-3xl font-black text-white shadow-md";
+            } else {
+                symbolBox.textContent = "？";
+                symbolBox.className = "w-16 h-16 rounded-2xl bg-slate-100 border-4 border-dashed border-slate-300 flex items-center justify-center text-3xl font-black text-slate-400";
+            }
+
+            // 作答按鈕
+            const ansContainer = document.getElementById('compare-answer-buttons');
+            ansContainer.innerHTML = '';
+            const choices = [
+                { id: 'left', label: `${theme.leftShort}比較多 ( ＞ )` },
+                { id: 'equal', label: `一樣多 ( ＝ )` },
+                { id: 'right', label: `${theme.rightShort}比較多 ( ＜ )` }
+            ];
+
+            choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = c.label;
+                btn.onclick = () => checkCompareAnswer(c.id);
+
+                let style = "bg-white border-slate-300 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50";
+                if (state.compareAnswered) {
+                    if (c.id === actualRelation) {
+                        style = "bg-emerald-100 border-emerald-500 text-emerald-900 ring-2 ring-emerald-200";
+                    } else if (c.id === state.compareAnswered) {
+                        style = "bg-rose-100 border-rose-500 text-rose-900";
+                    } else {
+                        style = "bg-slate-100 border-slate-200 text-slate-400";
+                    }
+                }
+                btn.className = `py-3 px-4 rounded-xl border-2 font-black text-base transition min-h-[48px] ${style}`;
+                ansContainer.appendChild(btn);
+            });
+
+            // 回饋說理區
+            const feedbackEl = document.getElementById('compare-feedback');
+            if (!state.compareAnswered) {
+                feedbackEl.classList.add('hidden');
+            } else {
+                const isCorrect = state.compareAnswered === actualRelation;
+                const winnerText = actualRelation === 'left'
+                    ? `${theme.leftShort}${theme.verb}比較多`
+                    : (actualRelation === 'right' ? `${theme.rightShort}${theme.verb}比較多` : `兩個人一樣多`);
+
+                feedbackEl.className = `p-4 rounded-2xl font-bold text-base sm:text-lg text-center leading-loose border ${
+                    isCorrect
+                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                    : 'bg-rose-100 text-rose-900 border-rose-300'
+                }`;
+                feedbackEl.innerHTML = `
+                    <div class="text-xl mb-1">${isCorrect ? '🎉 答對了！' : '💡 一起看看怎麼比：'}</div>
+                    <div>
+                        1 ${theme.unitCount}是 ${frac(1, d, 'text-current', 'fraction-sm')} ${theme.unitWhole}，所以 ${theme.leftShort}的 <strong>${left} ${theme.unitCount}</strong> ＝ ${frac(left, d, 'text-current', 'fraction-sm')} ${theme.unitWhole}（${left} 個 ${frac(1, d, 'text-current', 'fraction-sm')} ${theme.unitWhole}）。<br>
+                        ${theme.rightShort}是 ${frac(right, d, 'text-current', 'fraction-sm')} ${theme.unitWhole}（${right} 個 ${frac(1, d, 'text-current', 'fraction-sm')} ${theme.unitWhole}）。<br>
+                        所以 ${frac(left, d, 'text-current')} ${theme.unitWhole} <strong>${symbolChar}</strong> ${frac(right, d, 'text-current')} ${theme.unitWhole}，<strong>${winnerText}</strong>！
+                    </div>
+                `;
+                feedbackEl.classList.remove('hidden');
+            }
+        }
+
+        // ==========================================
+        // 初始化網頁
+        // ==========================================
+        window.onload = function () {
+            initPizzaControls();
+            renderPizza();
+
+            initDiscreteControls();
+            renderDiscrete();
+
+            initMeterControls();
+            renderMeter();
+
+            initCompareControls();
+            renderCompare();
+        };
+    </script>
+</body>
+</html>
