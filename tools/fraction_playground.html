@@ -16,7 +16,7 @@
         }
 
         /* 高對比鍵盤焦點外框 */
-        :where(button, [tabindex="0"]):focus-visible {
+        :where(a:any-link, button, [tabindex="0"]):focus-visible {
             outline: 3px solid #D97706;
             outline-offset: 2px;
         }
@@ -617,8 +617,12 @@
     </main>
 
     <!-- 頁尾 -->
-    <footer class="text-center py-4 text-slate-500 text-xs sm:text-sm">
-        國小三年級數學領域：單位分數（連續量與離散量）、分數數詞序列、同分母分數比較大小互動教具
+    <footer class="text-center py-6 px-4 text-slate-500 text-xs sm:text-sm border-t border-amber-200/70 mt-4 space-y-1">
+        <p>國小三年級數學領域：單位分數（連續量與離散量）、分數數詞序列、同分母分數比較大小互動教具</p>
+        <p>
+            設計者：國立屏科實驗高級中等學校(國小部) 林敬修老師 |
+            <a href="../index.html" class="text-amber-700 hover:text-amber-900 font-bold underline underline-offset-2">← 返回網站首頁</a>
+        </p>
     </footer>
 
     <script>
