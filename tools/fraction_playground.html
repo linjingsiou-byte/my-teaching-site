@@ -277,8 +277,8 @@
             <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <span class="text-3xl" aria-hidden="true">🧁</span>
-                    <p class="text-base sm:text-lg font-medium text-slate-700">
-                        <strong class="text-rose-600">【離散量】</strong>把<strong>一盒點心</strong>當成整體「1」，點選格子拿取點心，分辨「拿了幾<strong>顆</strong>」與「是幾分之幾<strong>盒</strong>」！
+                    <p id="discrete-banner-text" class="text-base sm:text-lg font-medium text-slate-700">
+                        <strong class="text-rose-600">【離散量】</strong>把<strong>一盒草莓</strong>當成整體「1」，點選格子拿取草莓，分辨「拿了幾<strong>顆</strong>」與「是幾分之幾<strong>盒</strong>」！
                     </p>
                 </div>
                 <!-- 點心種類切換 -->
@@ -315,9 +315,9 @@
                         </div>
                     </div>
 
-                    <!-- 每盒顆數選擇 -->
+                    <!-- 每盒份數選擇 -->
                     <div class="w-full mt-5 pt-4 border-t border-slate-100">
-                        <p class="text-center font-bold text-slate-700 mb-3">一盒裡面有幾顆？（平分成幾份＝分母）</p>
+                        <p id="discrete-denom-label" class="text-center font-bold text-slate-700 mb-3">一盒裡面有幾顆？（平分成幾份＝分母）</p>
                         <div class="grid grid-cols-5 sm:grid-cols-9 gap-2" id="discrete-denom-buttons"></div>
                     </div>
                 </div>
@@ -327,7 +327,7 @@
                     <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-rose-400">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="bg-rose-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第一步：離散量單位分數</span>
-                            <h2 class="text-lg font-bold text-slate-800">1 顆是多少盒點心？</h2>
+                            <h2 id="discrete-step1-title" class="text-lg font-bold text-slate-800">1 顆是多少盒草莓？</h2>
                         </div>
                         <p id="discrete-step1-text" class="text-lg sm:text-xl leading-loose text-slate-700 mt-3"></p>
                     </div>
@@ -335,7 +335,7 @@
                     <div class="bg-white rounded-3xl p-6 shadow-md border-l-8 border-emerald-500">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="bg-emerald-500 text-white text-xs font-black px-2.5 py-1 rounded-md">第二步：幾個單位分數的累加</span>
-                            <h2 class="text-lg font-bold text-slate-800">數數看，拿了幾顆？是幾盒？</h2>
+                            <h2 id="discrete-step2-title" class="text-lg font-bold text-slate-800">數數看，拿了幾顆？是幾盒？</h2>
                         </div>
 
                         <div id="discrete-unit-blocks" class="flex flex-wrap gap-2 my-4 min-h-[54px] p-3 bg-slate-50 rounded-xl border border-slate-200 items-center"></div>
@@ -1047,8 +1047,14 @@
             const theme = DISCRETE_THEMES[state.discreteTheme];
             const count = state.discreteSelected.filter(Boolean).length;
 
+            document.getElementById('discrete-banner-text').innerHTML = `
+                <strong class="text-rose-600">【離散量】</strong>把<strong>${theme.boxName}</strong>當成整體「1」，點選格子拿取${theme.name}，分辨「拿了幾<strong>${theme.unitCount}</strong>」與「是幾分之幾<strong>${theme.unitWhole}</strong>」！
+            `;
             document.getElementById('discrete-box-title').textContent = `${theme.boxName}（整體 1 ${theme.unitWhole}）`;
             document.getElementById('discrete-box-count-badge').textContent = `1 ${theme.unitWhole}有 ${d} ${theme.unitCount}`;
+            document.getElementById('discrete-denom-label').textContent = `一${theme.unitWhole}裡面有幾${theme.unitCount}？（平分成幾份＝分母）`;
+            document.getElementById('discrete-step1-title').textContent = `1 ${theme.unitCount}是多少${theme.unitWhole}${theme.name}？`;
+            document.getElementById('discrete-step2-title').textContent = `數數看，拿了幾${theme.unitCount}？是幾${theme.unitWhole}？`;
 
             const tray = document.getElementById('discrete-tray-grid');
             tray.className = `grid gap-3 ${getBoxGridColsClass(d)}`;
@@ -1108,8 +1114,8 @@
             }
 
             document.getElementById('discrete-unit-tip-text').innerHTML = `
-                <strong>單位小叮嚀：</strong>「<strong class="text-sky-700">${count} ${theme.unitCount}</strong>」是點心的個數，
-                「${frac(count, d, 'text-sky-700', 'fraction-sm')} <strong class="text-sky-700">${theme.unitWhole}</strong>」是以整盒為 1 的分數喔！（別把 ${count} ${theme.unitCount}誤寫成 ${count} ${theme.unitWhole}）
+                <strong>單位小叮嚀：</strong>「<strong class="text-sky-700">${count} ${theme.unitCount}</strong>」是${theme.name}的數量，
+                「${frac(count, d, 'text-sky-700', 'fraction-sm')} <strong class="text-sky-700">${theme.unitWhole}</strong>」是以整${theme.unitWhole}為 1 的分數喔！（別把 ${count} ${theme.unitCount}誤寫成 ${count} ${theme.unitWhole}）
             `;
 
             const wholeAlert = document.getElementById('discrete-whole-alert');
@@ -1404,7 +1410,7 @@
                 ];
                 const snack = snacks[Math.floor(Math.random() * snacks.length)];
                 signature = `t3-${denom}-${num}-${snack.name}`;
-                badgeText = '離散量題：一盒有幾顆';
+                badgeText = `離散量題：一盒有幾${snack.unit}`;
                 questionHTML = `一盒${snack.name}有 <span class="text-purple-700">${denom}</span> ${snack.unit}，妹妹拿了其中的 <span class="text-purple-700">${num}</span> ${snack.unit}，是拿了多少盒${snack.name}？`;
 
                 visualHTML = `<div class="inline-flex flex-wrap gap-1.5 bg-white border-2 border-purple-300 rounded-xl p-2.5 max-w-xs justify-center">`;
